@@ -48,3 +48,34 @@ def test_calculator_check_rejects_placeholders_and_missing_functions(tmp_path):
 def test_task_names_are_unique():
     names = [task.name for task in ev.TASKS]
     assert len(names) == len(set(names))
+
+
+def make_run(failure=None, llm=2, tools=1, tokens=1000, seconds=2.0):
+    task = ev.TASKS[0]
+    return ev.TaskRun(
+        task=task, failure=failure, llm_calls=llm, tool_calls=tools, rounds=1,
+        max_parallel=1, prompt_tokens=tokens, seconds=seconds,
+    )
+
+
+def test_summarize_reports_pass_rate_medians_and_failure_counts():
+    runs = [make_run(), make_run(failure="bad content"), make_run(llm=4, tokens=3000), make_run(failure="bad content")]
+    summary = ev.summarize("three_files", runs)
+    assert (summary.passed, summary.runs) == (2, 4)
+    assert summary.llm_calls == 2.0 and summary.prompt_tokens == 1000
+    assert summary.prompt_tokens_total == 1000 + 1000 + 3000 + 1000
+    assert summary.failures == {"bad content": 2}
+    assert summary.flaky is True
+
+
+def test_stable_task_is_not_flaky():
+    assert ev.summarize("t", [make_run(), make_run()]).flaky is False
+    assert ev.summarize("t", [make_run(failure="x"), make_run(failure="x")]).flaky is False
+
+
+def test_repeat_argument_is_validated():
+    assert ev.parse_args(["rename", "--repeat", "3"]).repeat == 3
+    assert ev.parse_args([]).pattern == ""
+    import pytest
+    with pytest.raises(SystemExit):
+        ev.parse_args(["--repeat", "0"])

@@ -7,12 +7,14 @@ Approval gates are answered with an automatic "yes". Compare two prompts with
 `git stash` or `git checkout <commit> -- prompts/system.py`, one run each.
 Needs GEMINI keys in .env and uses a few dozen API calls per full run.
 """
-# Ye kya karta hai: 8 tasks, har ek ek naye temp workspace mein, live Gemini ke saath: 3 files banana, sabse bada file dhoondna, rename, do files ek saath padhna, exact-text edit (jisme spacing alag hai), folder delete, digits wala jawab, calculator file. Gate pe automatic "yes" deta hai. Har task ke baad final filesystem state check karta hai (sirf model ke bolne pe bharosa nahi), aur ye table chhapta hai: pass/fail, LLM calls, tool calls, approval rounds, max parallel calls, prompt tokens, seconds. Fail pe wajah ek line mein.
+import argparse
 import ast
 import re
+import statistics
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -366,35 +368,90 @@ def run_task(task: Task) -> TaskRun:
     )
 
 
+@dataclass(frozen=True)
+class TaskSummary:
+    name: str
+    runs: int
+    passed: int
+    llm_calls: float
+    tool_calls: float
+    rounds: float
+    max_parallel: int
+    prompt_tokens: float
+    prompt_tokens_total: int
+    seconds: float
+    failures: dict[str, int]  # failure reason -> kitni baar
+
+    @property
+    def flaky(self) -> bool:
+        return 0 < self.passed < self.runs
+
+
+def summarize(name: str, runs: list[TaskRun]) -> TaskSummary:
+    """Ek task ke saare repeats ka summary: pass-rate aur medians (ek run ka noise nahi)."""
+    return TaskSummary(
+        name=name,
+        runs=len(runs),
+        passed=sum(run.failure is None for run in runs),
+        llm_calls=statistics.median(run.llm_calls for run in runs),
+        tool_calls=statistics.median(run.tool_calls for run in runs),
+        rounds=statistics.median(run.rounds for run in runs),
+        max_parallel=max(run.max_parallel for run in runs),
+        prompt_tokens=statistics.median(run.prompt_tokens for run in runs),
+        prompt_tokens_total=sum(run.prompt_tokens for run in runs),
+        seconds=statistics.median(run.seconds for run in runs),
+        failures=dict(Counter(run.failure for run in runs if run.failure)),
+    )
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Live multi-step tool-use eval")
+    parser.add_argument("pattern", nargs="?", default="", help="sirf wahi tasks jinke naam mein ye ho")
+    parser.add_argument("--repeat", type=int, default=1, help="har task kitni baar chalana hai")
+    args = parser.parse_args(argv)
+    if args.repeat < 1:
+        parser.error("--repeat must be at least 1")
+    return args
+
+
 def main(argv: list[str]) -> int:
-    pattern = argv[0] if argv else ""
+    args = parse_args(argv)
     selected = [
         task for task in TASKS
-        if pattern in task.name and (task.provider is None or settings.web_search_available)
+        if args.pattern in task.name and (task.provider is None or settings.web_search_available)
     ]
-    runs: list[TaskRun] = []
+    summaries: list[TaskSummary] = []
     if not settings.web_search_available:
         print("web search is not configured: search tasks are skipped")
 
-    print(f"{'task':<18}{'ok':<6}{'llm':>4}{'tools':>7}{'rounds':>8}{'parallel':>10}{'prompt_tok':>12}{'sec':>7}")
+    print(f"{'task':<18}{'pass':<7}{'llm':>5}{'tools':>7}{'rounds':>8}{'parallel':>10}{'prompt_tok':>12}{'sec':>7}")
     for index, task in enumerate(selected):
-        if index:
-            time.sleep(PAUSE_SECONDS)
-        run = run_task(task)
-        runs.append(run)
+        runs: list[TaskRun] = []
+        for attempt in range(args.repeat):
+            if index or attempt:
+                time.sleep(PAUSE_SECONDS)
+            runs.append(run_task(task))
+        summary = summarize(task.name, runs)
+        summaries.append(summary)
         print(
-            f"{task.name:<18}{'PASS' if run.failure is None else 'FAIL':<6}{run.llm_calls:>4}"
-            f"{run.tool_calls:>7}{run.rounds:>8}{run.max_parallel:>10}{run.prompt_tokens:>12}{run.seconds:>7.1f}"
+            f"{summary.name:<18}{f'{summary.passed}/{summary.runs}':<7}{summary.llm_calls:>5g}"
+            f"{summary.tool_calls:>7g}{summary.rounds:>8g}{summary.max_parallel:>10}"
+            f"{summary.prompt_tokens:>12g}{summary.seconds:>7.1f}"
         )
-        if run.failure:
-            print(f"    -> {run.failure}")
+        for reason, count in summary.failures.items():
+            print(f"    -> {count}x {reason}")
 
-    passed = sum(run.failure is None for run in runs)
+    total_runs = sum(s.runs for s in summaries)
+    passed_runs = sum(s.passed for s in summaries)
+    rate = 100 * passed_runs / total_runs if total_runs else 0
+    flaky = [s.name for s in summaries if s.flaky]
     print(
-        f"\npassed {passed}/{len(runs)}  llm calls {sum(r.llm_calls for r in runs)}  "
-        f"tool calls {sum(r.tool_calls for r in runs)}  prompt tokens {sum(r.prompt_tokens for r in runs)}"
+        f"\npass-rate {passed_runs}/{total_runs} ({rate:.0f}%)  "
+        f"prompt tokens {sum(s.prompt_tokens_total for s in summaries)}"
     )
-    return 0 if passed == len(runs) else 1
+    if flaky:
+        print(f"flaky (sometimes pass, sometimes fail): {', '.join(flaky)}")
+    return 0 if passed_runs == total_runs else 1
 
 
 if __name__ == "__main__":
