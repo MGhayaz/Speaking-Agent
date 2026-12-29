@@ -6,7 +6,7 @@ from workflow import action_confirmation
 
 @pytest.fixture(autouse=True)
 def classifier_is_not_called_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exact yes/no/repeat must never reach the network classifier."""
+    """Exact yes/no must never reach the network classifier."""
 
     def unexpected(*args, **kwargs):
         pytest.fail("Classifier must not run for this reply")
@@ -200,11 +200,10 @@ def test_fast_path_outcomes(monkeypatch, pending_action) -> None:
     )
     assert action_confirmation.resolve_pending_action(pending_action, "yes").outcome == "confirmed"
     assert action_confirmation.resolve_pending_action(pending_action, "no").outcome == "rejected"
-    assert action_confirmation.resolve_pending_action(pending_action, "can you repeat?").outcome == "repeat"
 
 
 def test_classifier_receives_reply_and_short_action_summary(monkeypatch, pending_action) -> None:
-    calls = install_classifier(monkeypatch, "unclear")
+    calls = install_classifier(monkeypatch, "other")
     action_confirmation.resolve_pending_action(pending_action, "haan par ruko")
     assert calls == [("haan par ruko", "delete_path /Nvidia")]
 
@@ -248,10 +247,18 @@ def test_classified_reject_keeps_extra_request_and_does_not_execute(monkeypatch,
     )
 
 
-@pytest.mark.parametrize(("intent", "outcome"), [("repeat", "repeat"), ("unclear", "reask")])
-def test_repeat_and_unclear_only_reannounce(monkeypatch, pending_action, intent, outcome) -> None:
+def test_doubtful_reply_goes_to_the_model_as_a_regular_message(monkeypatch, pending_action) -> None:
     forbid_execution(monkeypatch)
-    install_classifier(monkeypatch, intent)
-    resolution = action_confirmation.resolve_pending_action(pending_action, "hmm")
-    assert resolution.outcome == outcome
+    install_classifier(monkeypatch, "other")
+    resolution = action_confirmation.resolve_pending_action(pending_action, "hmm maybe")
+    assert resolution.outcome == "other"
     assert resolution.tool_record is None
+    assert resolution.model_input == "hmm maybe"
+
+
+def test_repeat_request_has_no_special_path(monkeypatch, pending_action) -> None:
+    forbid_execution(monkeypatch)
+    calls = install_classifier(monkeypatch, "other")
+    resolution = action_confirmation.resolve_pending_action(pending_action, "can you repeat")
+    assert calls == [("can you repeat", "delete_path /Nvidia")]
+    assert resolution.outcome == "other" and resolution.model_input == "can you repeat"

@@ -2,7 +2,6 @@
 
 # Spoken to the user
 FAILED_REPLY = "Sorry, I could not process that. Please try again."
-REASK_PREFIX = "Sorry, I did not catch that. "
 EXECUTED_BUT_NO_REPLY = (
     "A tool was run, but I could not generate a reply. "
     "Check the result before trying again."

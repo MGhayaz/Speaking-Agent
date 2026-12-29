@@ -13,7 +13,7 @@ TurnStatus = Literal[
 RETAINED_STATUSES: frozenset[TurnStatus] = frozenset(
     {"success", "partial_failure", "awaiting_confirmation"}
 )
-PendingIntentName = Literal["confirm", "reject", "repeat", "other", "unclear"]
+PendingIntentName = Literal["confirm", "reject","other",]
 class ToolCallRecord(BaseModel): # Represents a record of a tool call made during a turn in the conversation, including details about the tool, arguments, status, result, error, and latency.
     tool_name: str
     arguments: dict

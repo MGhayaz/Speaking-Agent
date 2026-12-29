@@ -115,32 +115,60 @@ def gated(harness, monkeypatch):
     return harness
 
 
-def test_ambiguous_reply_reasks_without_starting_a_turn(gated, monkeypatch):
+def _classify_other(monkeypatch):
     monkeypatch.setattr(
         action_confirmation,
         "classify_pending_reply",
-        lambda user_text, action_summary: PendingIntent(intent="unclear", remaining_query=""),
+        lambda user_text, action_summary: PendingIntent(intent="other", remaining_query=""),
     )
+
+
+def test_doubtful_reply_is_a_regular_turn_and_drops_the_pending_action(gated, monkeypatch):
+    _classify_other(monkeypatch)
+    seen = []
+
+    def generate(**kwargs):
+        seen.append(kwargs["history"][-1].parts[0].text)
+        return make_response(), make_call()
+
+    monkeypatch.setattr(chat_loop.chat, "generate_content", generate)
     gated.utterances[:] = [speech("delete ghost"), speech("hmm maybe"), speech("exit")]
 
     chat_loop.run_conversation()
 
-    assert [r.status for r in gated.saved] == ["awaiting_confirmation"]
-    assert gated.spoken[-1].startswith(chat_loop.REASK_PREFIX)
+    assert [r.status for r in gated.saved] == ["awaiting_confirmation", "success"]
+    assert gated.saved[1].user_message == "hmm maybe"
+    assert seen[-1] == "hmm maybe"
 
 
-def test_repeat_phrase_reannounces_without_classifier_or_turn(gated, monkeypatch):
-    def unexpected(*args, **kwargs):
-        pytest.fail("Classifier must not run for an exact repeat phrase")
-
-    monkeypatch.setattr(action_confirmation, "classify_pending_reply", unexpected)
+def test_repeat_request_goes_to_the_model_like_any_message(gated, monkeypatch):
+    _classify_other(monkeypatch)
     gated.utterances[:] = [speech("delete ghost"), speech("can you repeat"), speech("exit")]
 
     chat_loop.run_conversation()
 
-    assert len(gated.saved) == 1
-    assert len(gated.spoken) == 2 and gated.spoken[0] == gated.spoken[1]
+    assert [r.status for r in gated.saved] == ["awaiting_confirmation", "success"]
+    assert gated.saved[1].user_message == "can you repeat"
 
+
+def test_yes_after_a_clarification_does_not_run_the_old_action(gated, monkeypatch):
+    _classify_other(monkeypatch)
+
+    def unexpected(action):
+        pytest.fail("The old pending action must not run after a clarification")
+
+    monkeypatch.setattr(action_confirmation, "execute_pending_action", unexpected)
+    gated.utterances[:] = [
+        speech("delete ghost"),
+        speech("what will it delete"),
+        speech("yes please"),
+        speech("exit"),
+    ]
+
+    chat_loop.run_conversation()
+
+    assert [r.status for r in gated.saved] == ["awaiting_confirmation", "success", "success"]
+    assert gated.saved[2].user_message == "yes please"
 
 def test_classified_confirm_runs_action_and_forwards_extra_request(gated, monkeypatch):
     monkeypatch.setattr(

@@ -10,7 +10,7 @@ from prompts.intent import INTENT_SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
-UNCLEAR = PendingIntent(intent="unclear", remaining_query="")
+OTHER = PendingIntent(intent="other", remaining_query="")
 
 
 def _parse_intent(raw_text: str | None) -> PendingIntent:
@@ -24,8 +24,8 @@ def _parse_intent(raw_text: str | None) -> PendingIntent:
 def classify_pending_reply(user_text: str, action_summary: str) -> PendingIntent:
     """Classify the user's reply to a pending confirmation.
 
-    Never raises. Any failure (timeout, quota, bad JSON) returns 'unclear', so a
-    classifier problem can never execute an action.
+    Never raises. Any failure (timeout, quota, bad JSON) returns 'other': the reply then goes to
+    the model as a normal message, so a classifier problem can never execute an action.
     """
     contents = f"Pending action: {action_summary}\nUser reply: {user_text}"
 
@@ -52,4 +52,4 @@ def classify_pending_reply(user_text: str, action_summary: str) -> PendingIntent
             )
             if is_timeout_error(exc):
                 break  # user ko dobara wait mat karao
-    return UNCLEAR
+    return OTHER

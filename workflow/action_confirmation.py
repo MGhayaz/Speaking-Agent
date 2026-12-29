@@ -8,12 +8,12 @@ from llms.intent import classify_pending_reply
 from models.schemas import PendingAction, ToolCallRecord
 from tools.executor import execute_pending_action
 from tools.limiter import cap_text
-from workflow.confirmation import is_confirmation, is_rejection, is_repeat
+from workflow.confirmation import is_confirmation, is_rejection
 from workflow.tool_records import build_tool_call_record
 
-# confirmed/rejected/other start a normal turn. repeat/reask only re-announce
-# the pending action: no LLM turn, nothing saved.
-PendingOutcome = Literal["confirmed", "rejected", "repeat", "reask", "other"]
+# Teeno outcomes ek normal turn shuru karte hain. 'other' mein user ka text model ko
+# jaata hai (sawaal, doubt, repeat ki request, sab) aur pending action drop ho jaata hai.
+PendingOutcome = Literal["confirmed", "rejected", "other"]
 
 
 
@@ -88,16 +88,14 @@ def resolve_pending_action(
 ) -> PendingActionResolution:
     """Resolve the user's response to a pending action.
 
-    Exact yes/no/repeat phrases are handled instantly. Anything else goes to the
-    classifier, which fails safe to 'unclear': then nothing is executed and the
-    action is asked again.
+    Exact yes/no phrases are handled instantly. Anything else goes to the classifier,
+    which fails safe to 'other': then nothing is executed and the reply goes to the
+    model as a normal message (it can answer, or ask for the action again).
     """
     if is_confirmation(user_text):
         return _execute_confirmed_action(pending_action)
     if is_rejection(user_text):
         return _declined()
-    if is_repeat(user_text):
-        return PendingActionResolution(model_input=user_text, outcome="repeat")
 
     reading = classify_pending_reply(user_text, _describe_action(pending_action))
 
@@ -105,8 +103,4 @@ def resolve_pending_action(
         return _execute_confirmed_action(pending_action, reading.remaining_query)
     if reading.intent == "reject":
         return _declined(reading.remaining_query)
-    if reading.intent == "repeat":
-        return PendingActionResolution(model_input=user_text, outcome="repeat")
-    if reading.intent == "unclear":
-        return PendingActionResolution(model_input=user_text, outcome="reask")
-    return PendingActionResolution(model_input=user_text)  # other: naya query, pending drop
+    return PendingActionResolution(model_input=user_text)  # other: regular message, pending drop

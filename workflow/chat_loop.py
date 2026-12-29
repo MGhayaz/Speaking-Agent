@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from google.genai import types
 
 from core.config import settings
-from core.messages import EXECUTED_BUT_NO_REPLY, FAILED_REPLY, REASK_PREFIX
+from core.messages import EXECUTED_BUT_NO_REPLY, FAILED_REPLY
 from core.errors import AudioError, LLMError, SpeechError
 from database.repository import latest_conversation_id, load_turns
 from llms import chat, history
@@ -300,14 +300,11 @@ def _speak_response(
         logger.warning("Audio playback failed: %s", exc)
 
 
-def _announce_pending(pending_action: PendingAction, prefix: str = "") -> None:
+def _announce_pending(pending_action: PendingAction) -> None:
     """Pending action ka gate message dobara bolo (fresh probe, LLM ke bina)."""
     message = build_confirmation_message(pending_action, settings.working_directory)
-    print("🗣️ LLM:", prefix + message.display)
-    _speak_response(
-        final_content=prefix + message.display,
-        spoken_message=prefix + message.spoken,
-    )
+    print("🗣️ LLM:", message.display)
+    _speak_response(final_content=message.display, spoken_message=message.spoken)
 
 
 def _listen_for_text() -> str | None:
@@ -465,11 +462,6 @@ def run_conversation(resume: str | None = None) -> None:
                 pending_action=pending_action,
                 user_text=user_text,
             )
-            if resolution.outcome in ("repeat", "reask"):
-                # sirf dobara poochho: na LLM turn, na DB record
-                prefix = REASK_PREFIX if resolution.outcome == "reask" else ""
-                _announce_pending(pending_action, prefix=prefix)
-                continue
 
         # genuine turn ka start
         turn_index += 1

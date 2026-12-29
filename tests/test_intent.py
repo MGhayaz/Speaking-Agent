@@ -25,9 +25,7 @@ def install_client(monkeypatch, outcomes):
     ('{"intent": "confirm", "remaining_query": ""}', "confirm", ""),
     ('{"intent": "confirm", "remaining_query": "  list the files "}', "confirm", "list the files"),
     ('{"intent": "reject", "remaining_query": "what is the weather"}', "reject", "what is the weather"),
-    ('{"intent": "repeat", "remaining_query": ""}', "repeat", ""),
     ('{"intent": "other", "remaining_query": ""}', "other", ""),
-    ('{"intent": "unclear", "remaining_query": ""}', "unclear", ""),
 ])
 def test_valid_replies_are_parsed(monkeypatch, raw, expected_intent, expected_remaining):
     install_client(monkeypatch, [raw])
@@ -40,25 +38,26 @@ def test_valid_replies_are_parsed(monkeypatch, raw, expected_intent, expected_re
     "",
     None,
     '{"intent": "approve", "remaining_query": ""}',
+    '{"intent": "repeat", "remaining_query": ""}',
     '{"intent": "confirm"}',
     '{"remaining_query": ""}',
 ])
-def test_invalid_replies_fail_safe_to_unclear(monkeypatch, raw):
+def test_invalid_replies_fail_safe_to_other(monkeypatch, raw):
     install_client(monkeypatch, [raw, raw])
-    assert intent.classify_pending_reply("yes", "delete_path /x").intent == "unclear"
+    assert intent.classify_pending_reply("yes", "delete_path /x").intent == "other"
 
 
 def test_overlong_remaining_query_fails_safe(monkeypatch):
     monkeypatch.setattr(intent.settings, "intent_max_remaining_chars", 20)
     raw = '{"intent": "confirm", "remaining_query": "' + "x" * 21 + '"}'
     install_client(monkeypatch, [raw, raw])
-    assert intent.classify_pending_reply("yes", "delete_path /x").intent == "unclear"
+    assert intent.classify_pending_reply("yes", "delete_path /x").intent == "other"
 
 
-def test_api_errors_return_unclear_and_never_raise(monkeypatch):
+def test_api_errors_return_other_and_never_raise(monkeypatch):
     calls = install_client(monkeypatch, [RuntimeError("429"), TimeoutError("slow")])
     result = intent.classify_pending_reply("yes", "delete_path /x")
-    assert result == intent.UNCLEAR
+    assert result == intent.OTHER
     assert len(calls) == intent.settings.intent_max_attempts
 
 
@@ -72,7 +71,7 @@ def test_second_attempt_can_recover(monkeypatch):
 
 
 def test_request_carries_action_reply_and_strict_config(monkeypatch):
-    calls = install_client(monkeypatch, ['{"intent": "unclear", "remaining_query": ""}'])
+    calls = install_client(monkeypatch, ['{"intent": "other", "remaining_query": ""}'])
     intent.classify_pending_reply("haan kar do", "delete_path /Nvidia")
 
     kwargs = calls[0]
@@ -89,5 +88,5 @@ def test_timeout_is_not_retried(monkeypatch):
     import httpx
 
     calls = install_client(monkeypatch, [httpx.ReadTimeout("slow"), '{"intent": "confirm", "remaining_query": ""}'])
-    assert intent.classify_pending_reply("yes", "delete_path /x") == intent.UNCLEAR
+    assert intent.classify_pending_reply("yes", "delete_path /x") == intent.OTHER
     assert len(calls) == 1
