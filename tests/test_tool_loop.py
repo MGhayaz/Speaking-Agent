@@ -171,3 +171,23 @@ def test_tool_iteration_limit_is_preserved(
             ["user"],
             ["context"],
         )
+
+def test_on_tool_calls_hook_runs_before_the_tools_execute(monkeypatch) -> None:
+    events = []
+    first = SimpleNamespace(function_calls=[SimpleNamespace(name="web_search", args={})], text=None)
+    last = make_response(has_tool_calls=False)
+
+    def fake_handle(response, history):
+        events.append("handle")
+        return history, ToolExecutionSummary()
+
+    monkeypatch.setattr(tool_loop, "handle_tool_calls", fake_handle)
+    monkeypatch.setattr(
+        tool_loop.chat, "generate_followup", lambda history, iteration: (last, make_call(iteration))
+    )
+
+    tool_loop.run_tool_loop(
+        first, ["user"], ["context"], on_tool_calls=lambda names: events.append(names)
+    )
+
+    assert events == [["web_search"], "handle"]

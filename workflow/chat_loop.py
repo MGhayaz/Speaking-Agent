@@ -25,8 +25,9 @@ from models.schemas import (
     TurnStatus,
     UsageTotals,
 )
+from collections.abc import Callable
 from tools.session import END_SESSION_TOOL
-from speech import audio, microphone, stt, tts, text_cleaner
+from speech import audio, microphone, stt, tts, text_cleaner,filler
 from workflow.action_confirmation import PendingActionResolution, resolve_pending_action
 from workflow.confirmation_message import build_confirmation_message
 from workflow.resume import pending_from_docs
@@ -109,6 +110,19 @@ def _apply_gate(
         message.spoken + note,
     )
 
+def _filler_hook() -> Callable[[list[str]], None]:
+    """Turn mein pehli slow tool call pe ek chhota filler bajao (jaise 'let me check')."""
+    started = False
+
+    def hook(tool_names: list[str]) -> None:
+        nonlocal started
+        if started or not settings.filler_enabled:
+            return
+        if settings.filler_tools.isdisjoint(tool_names):
+            return
+        started = filler.play_filler()
+
+    return hook
 
 def _process_model_turn(
     current: list[types.Content],
@@ -135,6 +149,7 @@ def _process_model_turn(
             tool_records=tool_records,
             llm_calls=llm_calls,
             context_contents=context_contents,
+            on_tool_calls=_filler_hook(),
         )
 
         response = tool_result.response
@@ -293,6 +308,7 @@ def _speak_response(
     try:
         audio_file = audio.create_temp_wav(pcm=tts_result.audio_data)
         try:
+            filler.wait_for_filler()
             audio.play_audio(audio_file)
         finally:
             audio_file.unlink(missing_ok=True)  # play ho ya fail, temp file delete

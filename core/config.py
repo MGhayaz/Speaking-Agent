@@ -129,6 +129,17 @@ class Settings(BaseSettings):
     tts_model: str = "gemini-3.1-flash-tts-preview"
     voice_name: str = "Leda"
 
+    # Filler
+    # (bola jaata hai jab koi slow tool chalta hai) [not persist db and forwarded in context]
+    filler_enabled: bool = True
+    filler_tools: frozenset[str] = frozenset({"web_search"})
+    filler_dir: Path = Path("assets/fillers")
+    filler_phrases: tuple[str, ...] = (
+        "Let me check that.",
+        "One moment, let me look that up.",
+        "Give me a second, I am checking.",
+    )
+
 
     # ============================================================
     # CONVERSATION CONFIGURATION

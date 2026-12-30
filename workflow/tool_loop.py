@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from typing import Any
 
+from collections.abc import Callable
+
 from google.genai import types
 
 from core.config import settings
@@ -32,6 +34,7 @@ def run_tool_loop(
     context_contents: list[types.Content],
     tool_records: list[ToolCallRecord] | None = None,
     llm_calls: list[LLMCallRecord] | None = None,
+    on_tool_calls: Callable[[list[str]], None] | None = None,
 ) -> ToolLoopResult:
     """Process tool calls. Caller ki lists mein append hota hai, taaki exception pe data na khoye."""
     records = tool_records if tool_records is not None else []
@@ -44,7 +47,8 @@ def run_tool_loop(
         if tool_iterations > settings.max_tool_iterations:
             raise LLMError("Tool iteration limit exceeded.")
         # OUR TOOL HANDLER RETURNS A TUPLE WHICH INCLUDES A LIST - HISTORY WITH TOOLS RESPONSES AND EXCEUTIONSUMMARY WHICH MAKED DECISION FOR SUSPECIOUS/DANGER CAUSING COMMANDS
-
+        if on_tool_calls is not None:
+            on_tool_calls([call.name for call in response.function_calls])
         history, tool_summary = handle_tool_calls(
             response=response,
             history=history,

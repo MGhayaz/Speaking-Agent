@@ -138,3 +138,16 @@ def test_speak_response_skips_tts_when_nothing_is_speakable(monkeypatch) -> None
 
     monkeypatch.setattr(chat_loop.tts, "generate_tts", unexpected)
     chat_loop._speak_response(final_content="```print(1)```", spoken_message=None)
+
+def test_filler_plays_once_per_turn_and_only_for_configured_tools(monkeypatch):
+    played = []
+    monkeypatch.setattr(chat_loop.filler, "play_filler", lambda: played.append(1) or True)
+    monkeypatch.setattr(chat_loop.settings, "filler_enabled", True)
+    monkeypatch.setattr(chat_loop.settings, "filler_tools", frozenset({"web_search"}))
+
+    hook = chat_loop._filler_hook()
+    hook(["list_files"])
+    assert played == []
+    hook(["web_search", "list_files"])
+    hook(["web_search"])
+    assert played == [1]    
