@@ -8,11 +8,15 @@ from models.schemas import (
     WriteFileArgs,
     EndSessionArgs,
     WebSearchArgs,
+    RunFileArgs,
+    RunTestsArgs,
+
 )
 from tools.filesystem import delete_path, edit_file, list_files, read_file, write_file
 from core.config import settings
 from tools.web_search import web_search
-from tools.policy import writes_over_existing_file
+from tools.code_runner import run_file, run_tests
+from tools.policy import writes_over_existing_file,code_run_needs_confirmation
 from tools.weather import weather
 from tools.session import end_session
 
@@ -61,10 +65,26 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
     requires_confirmation=False,
     ),
 }
-if settings.web_search_available:
+if settings.web_search_available: # these tools are made on optional way isliye ek if condition me check
     TOOL_REGISTRY["web_search"] = ToolDefinition(
         function=web_search,
         schemas=WebSearchArgs,
         description="Search the web for current information. Returns a few result titles, source domains and short snippets.",
         requires_confirmation=False,
+    )
+
+if settings.code_run_enabled:  # these tools are made on optional way isliye ek if condition me check
+    TOOL_REGISTRY["run_file"] = ToolDefinition(
+        function=run_file,
+        schemas=RunFileArgs,
+        description="Run a Python (.py) or JavaScript (.js) file from the workspace in an isolated sandbox with no internet. Returns the exit code and the output. Changes made by the code are discarded.",
+        requires_confirmation=True,
+        confirm_when=code_run_needs_confirmation,
+    )
+    TOOL_REGISTRY["run_tests"] = ToolDefinition(
+        function=run_tests,
+        schemas=RunTestsArgs,
+        description="Run pytest (Python) or node tests (JavaScript) in an isolated sandbox with no internet. Returns the exit code and the output.",
+        requires_confirmation=True,
+        confirm_when=code_run_needs_confirmation,
     )

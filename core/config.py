@@ -68,7 +68,8 @@ class Settings(BaseSettings):
     # Whenever the system prompt or tool schemas change, measure
     # again. Otherwise prediction error may increase from ~0.7%
     # to ~3% in MongoDB documents on each turn.
-    fixed_overhead_default: int = 2158
+    fixed_overhead_default: int = 2530
+    # 2158 old ; changed on 31 in order to add docker based tool prompts
     # 1938 old ; changed on 25 in order to add websearch prompt
     # 1900 Old; changed on 25 dec after adding instructions so that model pronounces file and folder names exactly as they are without reading out long paths or code unless the user asks.
     # 1410 Old; changed on 24 December after fixing multi tool calling and iterative tool calling bottleneck and re-implementing the forbidden securityfeatures of project.
@@ -160,6 +161,11 @@ class Settings(BaseSettings):
     sandbox_grace_seconds: int = Field(default=10, ge=1)
     sandbox_max_copy_mb: int = Field(default=50, ge=1)
     sandbox_max_output_bytes: int = Field(default=64_000, ge=1_000)
+
+    code_run_enabled: bool = False # env me true and yahan false rakha taaki jis machine pe Docker nahi hai wahan model ko aisa tool dikhe hi nahi.
+    code_run_confirm: bool = True
+    sandbox_run_timeout_seconds: int = Field(default=15, ge=1, le=120)
+    sandbox_test_timeout_seconds: int = Field(default=90, ge=1, le=600)
 
 
     # ============================================================

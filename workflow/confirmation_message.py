@@ -173,12 +173,34 @@ def _edit_message(arguments: dict, working_dir: Path) -> ConfirmationMessage:
             "This can't be undone. Say yes to proceed, or no to cancel."
         ),
     )
+def _run_file_message(arguments: dict, working_dir: Path) -> ConfirmationMessage:
+    shown, real = _target(arguments, working_dir)
+    return ConfirmationMessage(
+        display=(
+            f"Confirm: run file '{shown}' in the sandbox (no internet, changes are discarded).\n"
+            "Say yes to proceed or no to cancel."
+        ),
+        spoken=f"I am about to run the {real.name} file in a sandbox. Say yes to proceed, or no to cancel.",
+    )
 
+
+def _run_tests_message(arguments: dict, working_dir: Path) -> ConfirmationMessage:
+    framework = str(arguments.get("framework", ""))
+    shown, _ = _target(arguments, working_dir)
+    return ConfirmationMessage(
+        display=(
+            f"Confirm: run the {framework} tests in '{shown}' in the sandbox (no internet, changes are discarded).\n"
+            "Say yes to proceed or no to cancel."
+        ),
+        spoken=f"I am about to run the {framework} tests in a sandbox. Say yes to proceed, or no to cancel.",
+    )
 
 _TYPED_BUILDERS = {
     "delete_path": _delete_message,
     "write_file": _write_message,
     "edit_file": _edit_message,
+    "run_file": _run_file_message,
+    "run_tests": _run_tests_message,
 }
 
 

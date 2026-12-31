@@ -1,5 +1,6 @@
 from models.schemas import ToolDefinition
 from tools.filesystem import file_exists
+from core.config import settings
 
 
 def writes_over_existing_file(arguments: dict) -> bool:
@@ -9,6 +10,9 @@ def writes_over_existing_file(arguments: dict) -> bool:
     except (ValueError, OSError):
         return False  # invalid path: tool khud reject karega, kuch touch nahi hota
 
+def code_run_needs_confirmation(arguments: dict) -> bool:
+    """Code run tab tak ungated jab tak CODE_RUN_CONFIRM=true na ho."""
+    return settings.code_run_confirm
 
 def requires_confirmation(
     tool_definition: ToolDefinition,

@@ -140,3 +140,17 @@ def test_spoken_text_has_no_code_symbols(tmp_path):
         spoken = build_confirmation_message(pending, playground).spoken
         for symbol in ("\\", "`", "{", "}", ";", "/"):
             assert symbol not in spoken
+
+def test_code_runs_are_gated_only_when_the_switch_is_on(monkeypatch):
+    assert policy.code_run_needs_confirmation({"path": "/a.py"}) is False
+    monkeypatch.setattr(policy.settings, "code_run_confirm", True)
+    assert policy.code_run_needs_confirmation({"path": "/a.py"}) is True
+
+
+def test_run_messages_name_the_target_and_say_sandbox(tmp_path):
+    playground = make_playground(tmp_path)
+    file_msg = build_confirmation_message(action("run_file", path="/Nvidia/a.py"), playground)
+    assert "run file '/Nvidia/a.py'" in file_msg.display
+    assert "a.py" in file_msg.spoken and "sandbox" in file_msg.spoken
+    tests_msg = build_confirmation_message(action("run_tests", framework="pytest", path="/"), playground)
+    assert "pytest tests" in tests_msg.display and "sandbox" in tests_msg.spoken            

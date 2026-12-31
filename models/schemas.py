@@ -126,6 +126,13 @@ class DeletePathArgs(BaseModel):
 class WebSearchArgs(BaseModel):
     query: str = Field(description="Short keyword search query, for example 'F1 race winner today'.")
 
+# CODE TESTING tools py models
+class RunFileArgs(BaseModel):
+    path: str = Field(description="Python or JavaScript file to run, for example '/app/main.py'.")
+class RunTestsArgs(BaseModel):
+    framework: Literal["pytest", "node"] = Field(description="pytest for Python tests, node for JavaScript tests.")
+    path: str = Field(default="/", description="Test file or folder. '/' runs every test in the workspace.")    
+
 class EndSessionArgs(BaseModel):
     reason: str = Field(default="", description="Short reason, for example 'user said goodbye'.")
 

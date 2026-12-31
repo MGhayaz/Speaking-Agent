@@ -4,8 +4,15 @@ from google.genai import types
 from models import schemas
 
 ARGS = [
-    schemas.ListFilesArgs, schemas.ReadFileArgs, schemas.WriteFileArgs,
-    schemas.EditFileArgs, schemas.DeletePathArgs, schemas.EndSessionArgs,schemas.WebSearchArgs,
+    schemas.ListFilesArgs,
+    schemas.ReadFileArgs,
+    schemas.WriteFileArgs,
+    schemas.EditFileArgs,
+    schemas.DeletePathArgs,
+    schemas.EndSessionArgs,
+    schemas.WebSearchArgs,
+    schemas.RunFileArgs,
+    schemas.RunTestsArgs,
 ]
 
 
