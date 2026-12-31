@@ -3,6 +3,17 @@
 Run: python -m scripts.docker_spike
 Pehli baar image pull hoti hai (python:3.12-slim, ~50 MB). Har check PASS/FAIL print karta hai.
 """
+
+"""Ye 8 checks karta hai, har ek PASS/FAIL print karta hai, aur wahi safety flags use karta hai jo asli runner mein aayenge:
+
+Docker daemon chal raha hai.
+Saare safety flags ke saath basic run (print(6*7) → 42).
+Network band hai (urllib BLOCKED).
+Root filesystem read-only hai.
+Bind mount read aur write dono karta hai, aur path mein jaan-boojh ke space hai (sandbox-spike ...), kyunki Windows paths pe yahi toot-ta hai.
+Memory limit (128 MB pe 600 MB maangne wala code mara jaata hai).
+Timeout + docker kill ke baad koi container bacha nahi.
+Saath mein --user 1000:1000 ke saath bind mount pe write bhi isi check 5 se verify hota hai (Docker Desktop pe permissions ka jhanjhat yahi pakdega)."""
 import shutil
 import subprocess
 import sys
@@ -92,11 +103,9 @@ def main() -> int:
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-    memory = run_in_container(
-        "x = bytearray(600 * 1024 * 1024)\nprint('ALLOCATED')", flags=[*SAFE_FLAGS[:2], "--memory", "128m", "--memory-swap", "128m",
-                                                                      "--network", "none", "--user", "1000:1000"]
-    )
-    record("memory limit kills a hog", memory.returncode != 0 and "ALLOCATED" not in memory.stdout,
+    low_memory = ["128m" if flag == "256m" else flag for flag in SAFE_FLAGS]
+    memory = run_in_container("x = bytearray(600 * 1024 * 1024)\nprint('ALLOCATED')", flags=low_memory)
+    record("memory limit kills a hog", memory.returncode == 137 and "ALLOCATED" not in memory.stdout,
            f"exit={memory.returncode}")
 
     name = f"sandbox-spike-{uuid.uuid4().hex[:8]}"

@@ -150,6 +150,16 @@ class Settings(BaseSettings):
         "band hojao",
         "bye",
     }
+    # ============================================================
+    # DOCKER BASED TEST-MAKING TOOL CONFIGURATION
+    # ============================================================
+    sandbox_image: str = "speaking-agent-sandbox:latest"
+    sandbox_memory_mb: int = Field(default=512, ge=64)
+    sandbox_cpus: float = Field(default=1.0, gt=0)
+    sandbox_pids_limit: int = Field(default=128, ge=16)
+    sandbox_grace_seconds: int = Field(default=10, ge=1)
+    sandbox_max_copy_mb: int = Field(default=50, ge=1)
+    sandbox_max_output_bytes: int = Field(default=64_000, ge=1_000)
 
 
     # ============================================================
