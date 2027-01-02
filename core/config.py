@@ -163,7 +163,7 @@ class Settings(BaseSettings):
     sandbox_max_output_bytes: int = Field(default=64_000, ge=1_000)
 
     code_run_enabled: bool = False # env me true and yahan false rakha taaki jis machine pe Docker nahi hai wahan model ko aisa tool dikhe hi nahi.
-    code_run_confirm: bool = True
+    code_run_confirm: bool = False # when true the system ask for HILT confirmation. False is Auto.
     sandbox_run_timeout_seconds: int = Field(default=15, ge=1, le=120)
     sandbox_test_timeout_seconds: int = Field(default=90, ge=1, le=600)
 
